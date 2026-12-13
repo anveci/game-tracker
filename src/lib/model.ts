@@ -317,7 +317,27 @@ export type BoardSummary = {
   elementCount: number;
   /** The canvas colour everyone sees (Excalidraw's `viewBackgroundColor`); null for the default. */
   background: string | null;
+  /** Docs made from it. */
+  docCount: number;
 };
+
+/** A doc made from a whiteboard, as lists show it. */
+export type DocSummary = {
+  id: number;
+  gameId: number;
+  boardId: number;
+  /** The whiteboard element it was made from (its `link` points to the doc), if any. */
+  elementId: string | null;
+  title: string;
+  /** The start of its text, for previews. */
+  excerpt: string;
+  createdBy: string;
+  updatedAt: string;
+  updatedBy: string;
+};
+
+/** A doc with what its page needs: the Yjs state (base64) and its board's name. */
+export type DocData = DocSummary & { boardName: string; state: string };
 
 /**
  * A new board's canvas colour. Excalidraw's dark theme inverts the whole canvas, so this is the

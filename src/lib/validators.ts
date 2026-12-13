@@ -198,6 +198,24 @@ export const boardElementsSchema = z.object({
     .max(5_000),
 });
 
+export const docCreateSchema = z.object({
+  title: z.string().trim().min(1, "Give the doc a title.").max(200, "Keep the doc title under 200 characters."),
+  elementId: z.string().min(1).max(100).nullable().optional(),
+});
+
+export const docUpdateSchema = z.object({
+  title: z.string().trim().min(1, "Give the doc a title.").max(200, "Keep the doc title under 200 characters."),
+});
+
+/** A Yjs update, base64. Editors send their changes in small merged batches. */
+export const docContentSchema = z.object({
+  update: z
+    .string()
+    .min(1)
+    .max(4_000_000, "That change is too large to save at once.")
+    .regex(/^[A-Za-z0-9+/]+=*$/, "The update must be base64."),
+});
+
 export const boardFileSchema = z.object({
   id: z.string().min(1).max(100),
   dataURL: z.string().max(12_000_000),

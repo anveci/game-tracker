@@ -105,7 +105,8 @@ export function BoardList({ gameId, boards }: { gameId: number; boards: BoardSum
                     </div>
                     <h2 className="mt-4 truncate pr-8 font-serif text-lg font-medium">{board.name}</h2>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {plural(board.elementCount, "shape")} · edited <RelativeTime date={board.updatedAt} />
+                      {plural(board.elementCount, "shape")}
+                      {board.docCount > 0 && <> · {plural(board.docCount, "doc")}</>} · edited <RelativeTime date={board.updatedAt} />
                       {board.updatedBy && <> by {board.updatedBy}</>}
                     </p>
                     {here.length > 0 && (
@@ -165,7 +166,11 @@ export function BoardList({ gameId, boards }: { gameId: number; boards: BoardSum
         open={deleting !== null}
         onOpenChange={(open) => !open && setDeleting(null)}
         title={`Delete ${deleting?.name ?? "this whiteboard"}?`}
-        description="For everyone, with everything drawn on it."
+        description={
+          deleting?.docCount
+            ? `For everyone, with everything drawn on it and its ${plural(deleting.docCount, "doc")}.`
+            : "For everyone, with everything drawn on it."
+        }
         confirmLabel="Delete whiteboard"
         onConfirm={async () => {
           if (deleting) await remove(deleting);

@@ -26,6 +26,12 @@ import type { Game } from "@/lib/model";
 import { boardsHref, charactersHref, gameHref, mapsHref, questsHref, storyHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
+/** The section a presence `page` belongs to: docs are made from whiteboards, so they count there. */
+const sectionOf = (page: string) => {
+  const first = page.split("/")[0];
+  return first === "docs" ? "boards" : first;
+};
+
 /** The sections of a game, in sidebar order. `page` is the URL segment presence reports. */
 const SECTIONS = [
   { page: "story", label: "Story", icon: RouteIcon, href: storyHref, count: (game: Game) => game.arcCount },
@@ -103,7 +109,7 @@ function SidebarContent({ game, onNavigate }: { game: Game; onNavigate?: () => v
         </SidebarLink>
         {SECTIONS.map((section) => {
           const href = section.href(game.id);
-          const here = others.filter((person) => person.page.split("/")[0] === section.page);
+          const here = others.filter((person) => sectionOf(person.page) === section.page);
           return (
             <SidebarLink
               key={section.page}

@@ -398,3 +398,31 @@ export const whiteboardFiles = pgTable(
   },
   (t) => [primaryKey({ columns: [t.boardId, t.fileId] })],
 ).enableRLS();
+
+/**
+ * A rich-text doc made from a whiteboard (from a word or text on it). `content` is the Yjs document
+ * state (Tiptap's "default" XML fragment) that the editors merge their updates into; `excerpt` is plain
+ * text from it for lists. `element_id` is the whiteboard element it was made from, whose `link` points
+ * here.
+ */
+export const boardDocs = pgTable(
+  "board_docs",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    gameId: integer("game_id")
+      .notNull()
+      .references(() => games.id, { onDelete: "cascade" }),
+    boardId: integer("board_id")
+      .notNull()
+      .references(() => whiteboards.id, { onDelete: "cascade" }),
+    elementId: text("element_id"),
+    title: text("title").notNull(),
+    content: bytea("content").notNull(),
+    excerpt: text("excerpt").notNull().default(""),
+    createdBy: text("created_by").notNull().default(""),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    updatedBy: updatedBy(),
+  },
+  (t) => [index("board_docs_board_idx").on(t.boardId, t.updatedAt)],
+).enableRLS();

@@ -11,7 +11,7 @@ import { useGameLive } from "@/components/live/game-live";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { BoardElement, BoardSummary } from "@/lib/model";
+import type { BoardElement, BoardSummary, DocSummary } from "@/lib/model";
 import { boardsHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
@@ -34,7 +34,7 @@ const STATUS: Record<CanvasStatus, { label: string; dot: string }> = {
 };
 
 /** One whiteboard, full height, with who's on it. */
-export function BoardView({ board, elements }: { board: BoardSummary; elements: BoardElement[] }) {
+export function BoardView({ board, elements, docs }: { board: BoardSummary; elements: BoardElement[]; docs: DocSummary[] }) {
   const { me } = useGameLive();
   const { resolvedTheme } = useTheme();
   const [people, setPeople] = useState<Person[]>([]);
@@ -77,8 +77,10 @@ export function BoardView({ board, elements }: { board: BoardSummary; elements: 
         {me ? (
           <BoardCanvas
             boardId={board.id}
+            gameId={board.gameId}
             me={me}
             elements={elements}
+            docs={docs}
             background={board.background}
             dark={resolvedTheme === "dark"}
             onPeople={setPeople}

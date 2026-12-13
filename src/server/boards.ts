@@ -20,6 +20,7 @@ export async function listBoards(gameId: number): Promise<BoardSummary[]> {
       updatedBy: whiteboards.updatedBy,
       background: whiteboards.background,
       elementCount: sql<number>`(select count(*) from whiteboard_elements e where e.board_id = whiteboards.id and coalesce((e.data->>'isDeleted')::boolean, false) = false)::int`,
+      docCount: sql<number>`(select count(*) from board_docs d where d.board_id = whiteboards.id)::int`,
     })
     .from(whiteboards)
     .where(eq(whiteboards.gameId, gameId))
@@ -37,6 +38,7 @@ const summary = (row: BoardRow): BoardSummary => ({
   updatedBy: row.updatedBy,
   elementCount: 0,
   background: row.background,
+  docCount: 0,
 });
 
 export async function getBoard(id: number): Promise<BoardSummary | null> {

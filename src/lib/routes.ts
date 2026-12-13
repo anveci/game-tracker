@@ -8,6 +8,12 @@ export const mapsHref = (gameId: number) => `/games/${gameId}/maps`;
 export const boardsHref = (gameId: number) => `/games/${gameId}/boards`;
 export const mapHref = (gameId: number, mapId: number) => `/games/${gameId}/maps/${mapId}`;
 export const boardHref = (gameId: number, boardId: number) => `/games/${gameId}/boards/${boardId}`;
+export const docHref = (gameId: number, docId: number) => `/games/${gameId}/docs/${docId}`;
+/** The doc id in a whiteboard element's link, if it links to a doc of this game. */
+export function docIdFromLink(gameId: number, link: string | null | undefined): number | null {
+  const match = link ? /^\/games\/(\d+)\/docs\/(\d+)$/.exec(link.trim()) : null;
+  return match && Number(match[1]) === gameId ? Number(match[2]) : null;
+}
 
 /** Versioned, so the browser keeps an image until it changes. */
 export const portraitUrl = (characterId: number, version: number) => `/api/characters/${characterId}/portrait?v=${version}`;
