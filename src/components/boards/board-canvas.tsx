@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
 import { browserSupabase } from "@/lib/supabase/browser";
-import type { BoardElement, Player } from "@/lib/model";
+import { BOARD_BACKGROUND, type BoardElement, type Player } from "@/lib/model";
 
 import { BoardSync, type Person } from "./board-sync";
 
@@ -22,6 +22,7 @@ export default function BoardCanvas({
   boardId,
   me,
   elements,
+  background,
   dark,
   onPeople,
   onStatus,
@@ -29,6 +30,8 @@ export default function BoardCanvas({
   boardId: number;
   me: Player;
   elements: BoardElement[];
+  /** The board's saved canvas colour, null for the default. */
+  background: string | null;
   dark: boolean;
   onPeople: (people: Person[]) => void;
   onStatus: (status: CanvasStatus) => void;
@@ -37,6 +40,7 @@ export default function BoardCanvas({
   const syncRef = useRef<BoardSync | null>(null);
   // Only the first render's elements seed the scene; later ones arrive through the channel.
   const [initial] = useState(elements);
+  const [initialBackground] = useState(background ?? BOARD_BACKGROUND);
   const events = useRef({ onPeople, onStatus });
   useEffect(() => {
     events.current = { onPeople, onStatus };
@@ -49,7 +53,7 @@ export default function BoardCanvas({
       onStatus: (status) => events.current.onStatus(status),
       onError: (message) => toast.error(message, { id: `board-${boardId}` }),
     });
-    sync.seed(initial);
+    sync.seed(initial, initialBackground);
     syncRef.current = sync;
     void sync.start();
 
@@ -71,7 +75,7 @@ export default function BoardCanvas({
       syncRef.current = null;
       void sync.stop();
     };
-  }, [api, boardId, me, initial]);
+  }, [api, boardId, me, initial, initialBackground]);
 
   return (
     <Excalidraw
@@ -80,10 +84,13 @@ export default function BoardCanvas({
       isCollaborating
       initialData={{
         elements: initial as never,
-        appState: { viewBackgroundColor: dark ? "#1e1c1a" : "#fdfbf7" },
+        // Not per theme: the dark theme inverts the canvas itself.
+        appState: { viewBackgroundColor: initialBackground },
         scrollToContent: true,
       }}
-      onChange={(sceneElements, _appState, files) => syncRef.current?.onLocalChange(sceneElements, files)}
+      onChange={(sceneElements, appState, files) =>
+        syncRef.current?.onLocalChange(sceneElements, appState.viewBackgroundColor, files)
+      }
       onPointerUpdate={({ pointer, button }) => syncRef.current?.onPointer(pointer, button)}
       UIOptions={{ canvasActions: { loadScene: false, saveToActiveFile: false } }}
     >

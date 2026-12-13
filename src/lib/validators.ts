@@ -173,6 +173,18 @@ export type QuestUpdate = z.infer<typeof questUpdateSchema>;
 
 export const boardSchema = z.object({ name: named("whiteboard") });
 
+/** A rename, a new canvas colour, or both. Colours are CSS colours as Excalidraw's picker gives them. */
+export const boardUpdateSchema = z
+  .object({
+    name: named("whiteboard").optional(),
+    background: z
+      .string()
+      .trim()
+      .regex(/^[#a-z0-9(),.%\s-]{1,64}$/i, "That isn't a colour.")
+      .optional(),
+  })
+  .refine((value) => value.name !== undefined || value.background !== undefined, "Nothing to change.");
+
 /** Excalidraw elements: checked for what the merge relies on, the rest passed through. */
 export const boardElementsSchema = z.object({
   elements: z

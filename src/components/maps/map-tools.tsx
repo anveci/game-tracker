@@ -2,6 +2,7 @@
 
 import {
   EraserIcon,
+  LassoIcon,
   MapPinPlusIcon,
   MountainIcon,
   MousePointer2Icon,
@@ -30,6 +31,7 @@ export const TOOLS: { value: Tool; label: string; key: string; icon: LucideIcon 
   { value: "sculpt", label: "Sculpt terrain", key: "E", icon: MountainIcon },
   { value: "paint", label: "Paint terrain", key: "B", icon: PaintbrushIcon },
   { value: "draw", label: "Draw rivers, roads and borders", key: "D", icon: SplineIcon },
+  { value: "land", label: "Draw land: outline a shape to fill with land", key: "N", icon: LassoIcon },
 ];
 
 export const BRUSH_LIMITS = { min: 1, max: 60 } as const;
@@ -136,6 +138,21 @@ export function ToolOptions({
         </>
       )}
 
+      {tools.tool === "land" && (
+        <>
+          <BiomeSwatches value={tools.landBiome} style={style} withLake={false} onChange={(landBiome) => onChange({ landBiome })} />
+          <BrushSlider
+            label="Hills"
+            value={Math.round(tools.strength * 100)}
+            min={0}
+            max={100}
+            suffix="%"
+            onChange={(strength) => onChange({ strength: strength / 100 })}
+          />
+          <span className="hidden text-xs text-muted-foreground lg:inline">Drag an outline; letting go closes it and fills it with land</span>
+        </>
+      )}
+
       {tools.tool === "draw" && (
         <>
           <Segmented
@@ -197,14 +214,24 @@ function BrushSlider({
   );
 }
 
-function BiomeSwatches({ value, style, onChange }: { value: Biome; style: MapStyle; onChange: (biome: Biome) => void }) {
+function BiomeSwatches({
+  value,
+  style,
+  withLake = true,
+  onChange,
+}: {
+  value: Biome;
+  style: MapStyle;
+  withLake?: boolean;
+  onChange: (biome: Biome) => void;
+}) {
   const palette = PALETTES[style];
   const [hovered, setHovered] = useState<string | null>(null);
   const current = BIOMES.find((biome) => biome.id === value);
   return (
     <div className="flex items-center gap-2.5">
       <div role="radiogroup" aria-label="Terrain to paint" className="flex items-center gap-1">
-        {BIOMES.map((biome) => {
+        {BIOMES.filter((biome) => withLake || biome.id !== BIOME.lake).map((biome) => {
           const [r, g, b] = biome.id === BIOME.lake ? palette.lake : palette.biomes[biome.id];
           return (
             <button

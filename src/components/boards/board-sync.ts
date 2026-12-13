@@ -11,7 +11,7 @@ import type {
 import type { RealtimeChannel, SupabaseClient } from "@supabase/supabase-js";
 
 import { hueOf } from "@/components/app/monogram";
-import type { BoardElement, BoardFile, Player } from "@/lib/model";
+import { BOARD_BACKGROUND, type BoardElement, type BoardFile, type Player } from "@/lib/model";
 
 /*
  * Live sync for one whiteboard over the private Realtime channel `board:<id>`:
@@ -20,6 +20,7 @@ import type { BoardElement, BoardFile, Player } from "@/lib/model";
  *                         Excalidraw's own reconcileElements: per element, the higher version wins
  *   broadcast "pointer"   where someone's cursor is, for the collaborator cursors
  *   broadcast "files"     ids of images someone just uploaded, to fetch
+ *   broadcast "background" the canvas colour someone picked (last pick wins; saved on the board row)
  *   presence              who's on the board
  *
  * Changes also go to the server (debounced) as the same element JSON; the server merges them with
@@ -74,6 +75,9 @@ export class BoardSync {
   private requested = new Set<string>();
   private collaborators = new Map<SocketId, Collaborator>();
   private stopped = false;
+  /** The canvas colour as everyone last agreed on it; a different one in onChange is a local pick. */
+  private background = BOARD_BACKGROUND;
+  private backgroundToSave: string | null = null;
 
   constructor(
     private boardId: number,
@@ -87,8 +91,9 @@ export class BoardSync {
     },
   ) {}
 
-  /** Call with the elements the page loaded with, before the first local change. */
-  seed(elements: readonly BoardElement[]) {
+  /** Call with what the page loaded with, before the first local change. */
+  seed(elements: readonly BoardElement[], background: string) {
+    this.background = background;
     for (const element of elements) this.known.set(element.id, element.version);
     void this.fetchMissingFiles(elements);
   }
@@ -106,6 +111,7 @@ export class BoardSync {
       .on("broadcast", { event: "elements" }, ({ payload }) => this.receive(payload.elements as BoardElement[]))
       .on("broadcast", { event: "pointer" }, ({ payload }) => this.receivePointer(payload))
       .on("broadcast", { event: "files" }, ({ payload }) => void this.fetchFiles(payload.ids as string[]))
+      .on("broadcast", { event: "background" }, ({ payload }) => this.receiveBackground(payload.color))
       .on("presence", { event: "sync" }, () => {
         const people = Object.entries(channel.presenceState<Person>())
           .filter(([key]) => key !== this.me.id)
@@ -137,7 +143,13 @@ export class BoardSync {
   }
 
   /** Excalidraw's onChange: picks out the elements whose version went up and sends them. */
-  onLocalChange(elements: readonly OrderedExcalidrawElement[], files: BinaryFiles) {
+  onLocalChange(elements: readonly OrderedExcalidrawElement[], background: string, files: BinaryFiles) {
+    if (background !== this.background) {
+      this.background = background;
+      this.backgroundToSave = background;
+      void this.channel?.send({ type: "broadcast", event: "background", payload: { color: background } });
+      this.scheduleSave();
+    }
     for (const element of elements) {
       if ((this.known.get(element.id) ?? -1) >= element.version) continue;
       this.known.set(element.id, element.version);
@@ -186,6 +198,14 @@ export class BoardSync {
     void this.fetchMissingFiles(remote);
   }
 
+  private receiveBackground(color: unknown) {
+    if (typeof color !== "string" || color === this.background) return;
+    this.background = color;
+    // Theirs is the newer pick; they save it, so don't save ours over it.
+    this.backgroundToSave = null;
+    this.api.updateScene({ appState: { viewBackgroundColor: color }, captureUpdate: CaptureUpdateAction.NEVER });
+  }
+
   private receivePointer(payload: {
     id: string;
     username: string;
@@ -210,8 +230,9 @@ export class BoardSync {
     try {
       const response = await fetch(`/api/boards/${this.boardId}/elements`, { cache: "no-store" });
       if (!response.ok) return;
-      const { elements } = (await response.json()) as { elements: BoardElement[] };
+      const { elements, background } = (await response.json()) as { elements: BoardElement[]; background: string | null };
       this.receive(elements);
+      if (this.backgroundToSave === null) this.receiveBackground(background ?? BOARD_BACKGROUND);
     } catch {
       // Offline for a moment: live updates still arrive, and the next join catches up again.
     }
@@ -224,31 +245,40 @@ export class BoardSync {
     this.saveTimer = setTimeout(() => void this.flushSave(), wait);
   }
 
-  /** Sends unsaved elements to the server. `keepalive` lets it finish while the page closes. */
+  /** Sends unsaved elements (and canvas colour) to the server. `keepalive` lets it finish while the page closes. */
   async flushSave(keepalive = false): Promise<void> {
     clearTimeout(this.saveTimer);
     this.saveSince = 0;
     if (this.saving) await this.saving;
     const elements = [...this.toSave.values()];
-    if (elements.length === 0) return;
+    const background = this.backgroundToSave;
+    if (elements.length === 0 && background === null) return;
     this.toSave.clear();
-    const body = JSON.stringify({ elements });
-    this.saving = fetch(`/api/boards/${this.boardId}/elements`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body,
-      // Browsers cap keepalive bodies at 64 KB.
-      keepalive: keepalive && body.length < 60_000,
-    })
-      .then(async (response) => {
-        if (!response.ok) {
-          const data = (await response.json().catch(() => null)) as { error?: string } | null;
-          throw new Error(data?.error ?? `The server answered ${response.status}.`);
-        }
-      })
+    this.backgroundToSave = null;
+    const send = async (url: string, method: string, body: string) => {
+      const response = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body,
+        // Browsers cap keepalive bodies at 64 KB.
+        keepalive: keepalive && body.length < 60_000,
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? `The server answered ${response.status}.`);
+      }
+    };
+    this.saving = Promise.all([
+      elements.length > 0 && send(`/api/boards/${this.boardId}/elements`, "POST", JSON.stringify({ elements })),
+      background !== null && send(`/api/boards/${this.boardId}`, "PATCH", JSON.stringify({ background })),
+    ])
+      .then(() => undefined)
       .catch((error: unknown) => {
         // Keep them (under anything newer) for the next save.
         for (const element of elements) if (!this.toSave.has(element.id)) this.toSave.set(element.id, element);
+        if (background !== null && this.backgroundToSave === null && this.background === background) {
+          this.backgroundToSave = background;
+        }
         if (!keepalive) {
           this.events.onError(`Couldn't save the board. ${error instanceof Error ? error.message : ""}`.trim());
           this.scheduleSave();
@@ -261,7 +291,7 @@ export class BoardSync {
   }
 
   get hasUnsaved() {
-    return this.toSave.size > 0;
+    return this.toSave.size > 0 || this.backgroundToSave !== null;
   }
 
   private async upload(file: BinaryFileData) {

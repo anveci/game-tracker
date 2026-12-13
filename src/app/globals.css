@@ -145,6 +145,39 @@
 }
 
 @layer components {
+  /* Place names on maps: map ink with a paper halo, readable over any terrain. */
+  .map-label {
+    color: var(--map-ink);
+    text-shadow:
+      0 0 2px var(--map-halo),
+      0 0 2px var(--map-halo),
+      0 0 4px var(--map-halo),
+      0 0 7px var(--map-halo);
+  }
+
+  /* Minor place names step aside while the whole map is in view. */
+  [data-detail="far"] .map-minor {
+    display: none;
+  }
+
+  /* A path being drawn. */
+  .map-draft {
+    stroke: var(--map-ink);
+    stroke-width: 2px;
+    stroke-dasharray: 5 4;
+    opacity: 0.85;
+  }
+  .map-draft[data-type="river"] {
+    stroke: var(--map-river);
+    stroke-width: 3px;
+    stroke-dasharray: none;
+  }
+  /* An outline about to become land. */
+  .map-draft[data-type="land"] {
+    fill: color-mix(in oklch, var(--map-ink) 14%, transparent);
+    stroke-dasharray: none;
+  }
+
   /* Quiet scrollbars for the panes. */
   .scroll-quiet {
     scrollbar-width: thin;

@@ -355,6 +355,8 @@ export const whiteboards = pgTable(
       .notNull()
       .references(() => games.id, { onDelete: "cascade" }),
     name: text("name").notNull(),
+    /** Excalidraw's `viewBackgroundColor`, shared by everyone on the board; null for the default. */
+    background: text("background"),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
     updatedBy: updatedBy(),

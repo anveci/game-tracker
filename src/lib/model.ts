@@ -315,7 +315,15 @@ export type BoardSummary = {
   updatedBy: string;
   /** Elements on it, not counting deleted ones. */
   elementCount: number;
+  /** The canvas colour everyone sees (Excalidraw's `viewBackgroundColor`); null for the default. */
+  background: string | null;
 };
+
+/**
+ * A new board's canvas colour. Excalidraw's dark theme inverts the whole canvas, so this is the
+ * light-theme colour for everyone; dark-theme users see it (and every stroke) inverted.
+ */
+export const BOARD_BACKGROUND = "#fdfbf7";
 
 /**
  * An Excalidraw element as stored and synced. Only the fields the app relies on are typed; the rest

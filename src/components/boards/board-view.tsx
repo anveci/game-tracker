@@ -79,6 +79,7 @@ export function BoardView({ board, elements }: { board: BoardSummary; elements: 
             boardId={board.id}
             me={me}
             elements={elements}
+            background={board.background}
             dark={resolvedTheme === "dark"}
             onPeople={setPeople}
             onStatus={setStatus}

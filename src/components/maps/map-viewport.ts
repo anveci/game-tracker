@@ -7,12 +7,14 @@
 import { paint, sculpt, stampsAlong, type SculptMode } from "@/lib/map/brush";
 import { simplifyLine } from "@/lib/map/generate";
 import { newId, type MapSettings, type PathType } from "@/lib/map/model";
+import { fillOutline, outlineArea } from "@/lib/map/outline";
+import { randomSeed } from "@/lib/map/random";
 import type { Biome, CellRect } from "@/lib/map/terrain";
 
 import type { MapStore } from "./map-store";
 import { TerrainCanvas } from "./terrain-canvas";
 
-export type Tool = "select" | "place" | "sculpt" | "paint" | "draw";
+export type Tool = "select" | "place" | "sculpt" | "paint" | "draw" | "land";
 
 export type ToolSettings = {
   tool: Tool;
@@ -25,6 +27,8 @@ export type ToolSettings = {
   pathType: PathType;
   /** Draw tool: clicking a path deletes it. */
   erase: boolean;
+  /** Land tool: what water inside an outline becomes. */
+  landBiome: Biome;
 };
 
 export type ViewportProps = {
@@ -455,7 +459,7 @@ export class Viewport {
           : "grab"
         : this.brushActive()
           ? "none"
-          : tools.tool === "place" || (tools.tool === "draw" && !tools.erase)
+          : tools.tool === "place" || tools.tool === "land" || (tools.tool === "draw" && !tools.erase)
             ? "crosshair"
             : "default";
     const cursor = elements.cursor;
@@ -541,6 +545,11 @@ export class Viewport {
         this.updateDraft();
         break;
       }
+      case "land":
+        event.preventDefault();
+        this.gesture = { type: "draw", pointer: event.pointerId, points: [point] };
+        this.updateDraft();
+        break;
     }
     this.updateCursor();
   };
@@ -662,7 +671,10 @@ export class Viewport {
         this.store.endStroke();
         break;
       case "draw":
-        if (!cancelled) this.finishDrawing(gesture.points);
+        if (!cancelled) {
+          if (this.props?.tools.tool === "land") this.finishOutline(gesture.points);
+          else this.finishDrawing(gesture.points);
+        }
         this.clearDraft();
         break;
     }
@@ -724,15 +736,28 @@ export class Viewport {
     const gesture = this.gesture;
     const draft = this.elements?.draft;
     if (!draft || gesture?.type !== "draw") return;
+    const land = this.props?.tools.tool === "land";
     draft.setAttribute(
       "d",
-      gesture.points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`).join(""),
+      gesture.points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`).join("") + (land ? "Z" : ""),
     );
-    draft.dataset.type = this.props?.tools.pathType ?? "road";
+    draft.dataset.type = land ? "land" : (this.props?.tools.pathType ?? "road");
   }
 
   private clearDraft() {
     this.elements?.draft.setAttribute("d", "");
+  }
+
+  /** Land tool: the outline, closed back to its start, becomes land (one undo step). */
+  private finishOutline(points: [number, number][]) {
+    const tools = this.props?.tools;
+    if (!tools) return;
+    const outline = simplifyLine(points, 1 / this.view.zoom);
+    // Under about two cells is a click or a slip, not a shape.
+    if (outline.length < 3 || outlineArea(outline) < 2) return;
+    this.store.beginStroke();
+    this.store.stamp((terrain) => fillOutline(terrain, outline, { biome: tools.landBiome, hills: tools.strength, seed: randomSeed() }));
+    this.store.endStroke();
   }
 
   private finishDrawing(points: [number, number][]) {

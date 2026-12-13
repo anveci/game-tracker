@@ -180,6 +180,7 @@ function MapWorkspace({
     strength: 0.5,
     pathType: "road",
     erase: false,
+    landBiome: BIOME.grassland,
   });
   const updateTools = useCallback((patch: Partial<ToolSettings>) => setTools((current) => ({ ...current, ...patch })), []);
   const [placeKind, setPlaceKind] = usePreference<LocationKind>("game-tracker:place-kind", "town", LOCATION_KIND_VALUES);
@@ -615,6 +616,10 @@ function MapWorkspace({
       case "d":
       case "D":
         updateTools({ tool: "draw" });
+        break;
+      case "n":
+      case "N":
+        updateTools({ tool: "land" });
         break;
       case "[":
         updateTools({ size: Math.max(BRUSH_LIMITS.min, Math.min(tools.size - 1, Math.round(tools.size / 1.25))) });

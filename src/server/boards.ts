@@ -18,6 +18,7 @@ export async function listBoards(gameId: number): Promise<BoardSummary[]> {
       name: whiteboards.name,
       updatedAt: whiteboards.updatedAt,
       updatedBy: whiteboards.updatedBy,
+      background: whiteboards.background,
       elementCount: sql<number>`(select count(*) from whiteboard_elements e where e.board_id = whiteboards.id and coalesce((e.data->>'isDeleted')::boolean, false) = false)::int`,
     })
     .from(whiteboards)
@@ -26,27 +27,39 @@ export async function listBoards(gameId: number): Promise<BoardSummary[]> {
   return rows.map((row) => ({ ...row, updatedAt: iso(row.updatedAt) }));
 }
 
+type BoardRow = typeof whiteboards.$inferSelect;
+
+const summary = (row: BoardRow): BoardSummary => ({
+  id: row.id,
+  gameId: row.gameId,
+  name: row.name,
+  updatedAt: iso(row.updatedAt),
+  updatedBy: row.updatedBy,
+  elementCount: 0,
+  background: row.background,
+});
+
 export async function getBoard(id: number): Promise<BoardSummary | null> {
   const [row] = await db.select().from(whiteboards).where(eq(whiteboards.id, id));
-  if (!row) return null;
-  return { id: row.id, gameId: row.gameId, name: row.name, updatedAt: iso(row.updatedAt), updatedBy: row.updatedBy, elementCount: 0 };
+  return row ? summary(row) : null;
 }
 
 export async function createBoard(gameId: number, name: string): Promise<BoardSummary> {
   const [row] = await db.insert(whiteboards).values({ gameId, name, updatedBy: actorName() }).returning();
   await touchGame(gameId);
-  return { id: row.id, gameId, name: row.name, updatedAt: iso(row.updatedAt), updatedBy: row.updatedBy, elementCount: 0 };
+  return summary(row);
 }
 
-export async function renameBoard(id: number, name: string): Promise<BoardSummary> {
+/** Renames a board and/or sets its canvas colour. */
+export async function updateBoard(id: number, change: { name?: string; background?: string }): Promise<BoardSummary> {
   const [row] = await db
     .update(whiteboards)
-    .set({ name, updatedAt: new Date(), updatedBy: actorName() })
+    .set({ ...change, updatedAt: new Date(), updatedBy: actorName() })
     .where(eq(whiteboards.id, id))
     .returning();
   if (!row) throw notFound("That whiteboard");
   await touchGame(row.gameId);
-  return { id: row.id, gameId: row.gameId, name: row.name, updatedAt: iso(row.updatedAt), updatedBy: row.updatedBy, elementCount: 0 };
+  return summary(row);
 }
 
 export async function deleteBoard(id: number): Promise<void> {
