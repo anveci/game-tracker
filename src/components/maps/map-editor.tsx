@@ -643,7 +643,11 @@ function MapWorkspace({
         if (!selectedId) return;
         removeLocation(selectedId);
         break;
+      case "Enter":
+        if (tools.tool !== "land" || !viewport.closeOutline()) return;
+        break;
       case "Escape":
+        if (tools.tool === "land" && viewport.cancelOutline()) break;
         if (selectedId) select(null);
         else if (tools.tool !== "select") updateTools({ tool: "select" });
         else return;

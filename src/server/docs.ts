@@ -23,6 +23,8 @@ const summary = (row: Omit<DocRow, "content" | "createdAt">): DocSummary => ({
   gameId: row.gameId,
   boardId: row.boardId,
   elementId: row.elementId,
+  anchorText: row.anchorText,
+  anchorOccurrence: row.anchorOccurrence,
   title: row.title,
   excerpt: row.excerpt,
   createdBy: row.createdBy,
@@ -35,6 +37,8 @@ const summaryColumns = {
   gameId: boardDocs.gameId,
   boardId: boardDocs.boardId,
   elementId: boardDocs.elementId,
+  anchorText: boardDocs.anchorText,
+  anchorOccurrence: boardDocs.anchorOccurrence,
   title: boardDocs.title,
   excerpt: boardDocs.excerpt,
   createdBy: boardDocs.createdBy,
@@ -65,7 +69,10 @@ export async function getDocState(id: number): Promise<string> {
   return row.content.toString("base64");
 }
 
-export async function createDoc(boardId: number, input: { title: string; elementId?: string | null }): Promise<DocSummary> {
+export async function createDoc(
+  boardId: number,
+  input: { title: string; elementId?: string | null; anchor?: { text: string; occurrence: number } | null },
+): Promise<DocSummary> {
   const [board] = await db.select({ gameId: whiteboards.gameId }).from(whiteboards).where(eq(whiteboards.id, boardId));
   if (!board) throw notFound("That whiteboard");
   const actor = actorName();
@@ -75,6 +82,8 @@ export async function createDoc(boardId: number, input: { title: string; element
       gameId: board.gameId,
       boardId,
       elementId: input.elementId ?? null,
+      anchorText: input.elementId && input.anchor ? input.anchor.text : null,
+      anchorOccurrence: input.elementId && input.anchor ? input.anchor.occurrence : 0,
       title: input.title,
       content: Buffer.from(initialContent(input.title)),
       createdBy: actor,

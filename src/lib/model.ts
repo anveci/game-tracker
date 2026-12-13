@@ -326,8 +326,15 @@ export type DocSummary = {
   id: number;
   gameId: number;
   boardId: number;
-  /** The whiteboard element it was made from (its `link` points to the doc), if any. */
+  /** The whiteboard element it was made from, if any. */
   elementId: string | null;
+  /**
+   * The highlighted words it was made from, shown on the board as a link to it (`anchorOccurrence` picks
+   * which, if they repeat in the element's text). Null when made from the whole element, which then
+   * carries the link itself.
+   */
+  anchorText: string | null;
+  anchorOccurrence: number;
   title: string;
   /** The start of its text, for previews. */
   excerpt: string;

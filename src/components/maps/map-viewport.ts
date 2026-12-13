@@ -43,6 +43,8 @@ type Elements = {
   canvas: HTMLCanvasElement;
   paths: SVGGElement;
   draft: SVGPathElement;
+  /** Land tool: the start of the coastline being drawn; closing the line there makes the land. */
+  draftStart: SVGCircleElement;
   markers: HTMLDivElement;
   cursor: HTMLDivElement;
 };
@@ -51,6 +53,7 @@ type Gesture =
   | { type: "pan"; pointer: number; startX: number; startY: number; viewX: number; viewY: number; moved: boolean; click: "deselect" | "place" | null; at: [number, number] }
   | { type: "brush"; pointer: number; last: [number, number] }
   | { type: "draw"; pointer: number; points: [number, number][] }
+  | { type: "outline"; pointer: number; done: boolean }
   | { type: "drag"; pointer: number; id: string; element: HTMLElement; startX: number; startY: number; offset: [number, number]; moved: boolean }
   | { type: "pinch"; distance: number; zoom: number; mid: [number, number]; viewX: number; viewY: number };
 
@@ -61,6 +64,34 @@ const DETAIL_FROM = 1.2;
 const DETAIL_PIXELS = 4_000_000;
 const CLICK_SLOP = 4;
 const RIVER_WIDTHS: [number, number] = [0.25, 0.9];
+/** Land tool: how near the start (screen px) the line must come to close. */
+const CLOSE_SNAP = 12;
+/** Land tool: loops smaller than this (screen px across) from a wobbly crossing are ignored. */
+const MIN_LOOP = 10;
+
+/** Where segment a–b crosses c–d (not at c itself), or null. */
+function crossing(a: [number, number], b: [number, number], c: [number, number], d: [number, number]): [number, number] | null {
+  const rx = b[0] - a[0];
+  const ry = b[1] - a[1];
+  const sx = d[0] - c[0];
+  const sy = d[1] - c[1];
+  const denominator = rx * sy - ry * sx;
+  if (Math.abs(denominator) < 1e-12) return null;
+  const qx = c[0] - a[0];
+  const qy = c[1] - a[1];
+  const t = (qx * sy - qy * sx) / denominator;
+  const u = (qx * ry - qy * rx) / denominator;
+  if (t <= 1e-9 || t >= 1 - 1e-9 || u <= 1e-9 || u > 1) return null;
+  return [a[0] + t * rx, a[1] + t * ry];
+}
+
+function lineLength(points: readonly [number, number][]): number {
+  let length = 0;
+  for (let index = 1; index < points.length; index++) {
+    length += Math.hypot(points[index][0] - points[index - 1][0], points[index][1] - points[index - 1][1]);
+  }
+  return length;
+}
 
 function distance(a: { x: number; y: number }, b: { x: number; y: number }) {
   return Math.hypot(a.x - b.x, a.y - b.y);
@@ -164,8 +195,101 @@ export class Viewport {
   setProps(props: ViewportProps) {
     const toolChanged = this.props?.tools.tool !== props.tools.tool || this.props?.tools.erase !== props.tools.erase;
     this.props = props;
-    if (toolChanged) this.cancelGesture();
+    if (toolChanged) {
+      this.cancelGesture();
+      this.cancelOutline();
+    }
     this.updateCursor();
+  }
+
+  // -------------------------------------------------------------------------
+  // Land tool: draw a coastline in as many strokes and clicks as needed; it becomes land when it closes,
+  // by coming back to its start or by crossing itself.
+  // -------------------------------------------------------------------------
+
+  /** The coastline being drawn, in cells, or null. */
+  private outline: [number, number][] | null = null;
+
+  /** Drops the coastline being drawn. False if there was none. */
+  cancelOutline(): boolean {
+    if (!this.outline) return false;
+    this.outline = null;
+    this.updateOutlineDraft();
+    return true;
+  }
+
+  /** Closes the coastline with a straight line back to its start and makes the land. False if there's none. */
+  closeOutline(): boolean {
+    const line = this.outline;
+    if (!line || line.length < 3) return false;
+    this.finishOutline(line);
+    return true;
+  }
+
+  private snapCells() {
+    return CLOSE_SNAP / this.view.zoom;
+  }
+
+  private nearStart(point: [number, number]): boolean {
+    const line = this.outline;
+    if (!line || line.length < 2) return false;
+    const [sx, sy] = line[0];
+    if (Math.hypot(point[0] - sx, point[1] - sy) > this.snapCells()) return false;
+    // Not while still leaving the start.
+    const last = line[line.length - 1];
+    return lineLength(line) + Math.hypot(point[0] - last[0], point[1] - last[1]) > this.snapCells() * 4;
+  }
+
+  /** Adds a point to the coastline; closes it (and makes the land) if that closes the loop. */
+  private extendOutline(point: [number, number]): boolean {
+    const line = this.outline;
+    if (!line) return false;
+    const last = line[line.length - 1];
+    if (point[0] === last[0] && point[1] === last[1]) return false;
+    // Crossing an earlier part of the line closes the loop at the crossing (the tail before it is dropped).
+    const minArea = (MIN_LOOP / this.view.zoom) ** 2;
+    for (let index = 0; index < line.length - 2; index++) {
+      const hit = crossing(line[index], line[index + 1], last, point);
+      if (!hit) continue;
+      const loop: [number, number][] = [hit, ...line.slice(index + 1)];
+      if (outlineArea(loop) < minArea) continue;
+      this.finishOutline(loop);
+      return true;
+    }
+    if (this.nearStart(point) && line.length >= 3) {
+      this.finishOutline(line);
+      return true;
+    }
+    line.push(point);
+    return false;
+  }
+
+  /** The coastline as drawn so far, with a straight preview from its end to `to` (the pointer). */
+  private updateOutlineDraft(to: [number, number] | null = null) {
+    const elements = this.elements;
+    if (!elements) return;
+    const line = this.outline;
+    if (!line) {
+      if (elements.draft.dataset.type === "coast") elements.draft.setAttribute("d", "");
+      elements.draftStart.setAttribute("r", "0");
+      return;
+    }
+    const points = to ? [...line, to] : line;
+    elements.draft.setAttribute(
+      "d",
+      points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`).join(""),
+    );
+    elements.draft.dataset.type = "coast";
+    const closing = to !== null && this.nearStart(to);
+    elements.draftStart.setAttribute("cx", line[0][0].toFixed(2));
+    elements.draftStart.setAttribute("cy", line[0][1].toFixed(2));
+    elements.draftStart.setAttribute("r", String((closing ? 7 : 5) / this.view.zoom));
+    elements.draftStart.dataset.closing = String(closing);
+  }
+
+  /** Where the pointer is, in cells, while it's over the map. */
+  private hoverCell(): [number, number] | null {
+    return this.hover ? this.toMap([this.hover.x, this.hover.y]) : null;
   }
 
   setSettings(settings: MapSettings) {
@@ -413,6 +537,7 @@ export class Viewport {
     if (!elements) return;
     const { x, y, zoom } = this.view;
     elements.paths.setAttribute("transform", `translate(${x} ${y}) scale(${zoom})`);
+    if (this.outline) this.updateOutlineDraft(this.gesture ? null : this.hoverCell());
     const layer = elements.markers;
     layer.style.setProperty("--zoom", String(zoom));
     // Minor names step aside only when they'd crowd: under ~9,000 px² of map per marker.
@@ -545,11 +670,16 @@ export class Viewport {
         this.updateDraft();
         break;
       }
-      case "land":
+      case "land": {
         event.preventDefault();
-        this.gesture = { type: "draw", pointer: event.pointerId, points: [point] };
-        this.updateDraft();
+        const gesture = { type: "outline" as const, pointer: event.pointerId, done: false };
+        this.gesture = gesture;
+        // A press starts the coastline, or continues it from its end (a click adds a straight stretch).
+        if (!this.outline) this.outline = [point];
+        else gesture.done = this.extendOutline(point);
+        this.updateOutlineDraft();
         break;
+      }
     }
     this.updateCursor();
   };
@@ -574,6 +704,7 @@ export class Viewport {
     this.hover = { x: at[0], y: at[1] };
     const gesture = this.gesture;
     if (!gesture) {
+      if (this.outline) this.updateOutlineDraft(this.hoverCell());
       this.updateCursor();
       return;
     }
@@ -619,6 +750,17 @@ export class Viewport {
         for (const stamp of stampsAlong(gesture.last[0], gesture.last[1], point[0], point[1], radius)) {
           this.stampAt(stamp);
           gesture.last = stamp;
+        }
+        break;
+      }
+      case "outline": {
+        if (event.pointerId !== gesture.pointer || gesture.done || !this.outline) return;
+        const point = this.toMap(at);
+        const last = this.outline[this.outline.length - 1];
+        // About three screen pixels between samples.
+        if (Math.hypot(point[0] - last[0], point[1] - last[1]) * this.view.zoom >= 3) {
+          gesture.done = this.extendOutline(point);
+          this.updateOutlineDraft();
         }
         break;
       }
@@ -671,11 +813,12 @@ export class Viewport {
         this.store.endStroke();
         break;
       case "draw":
-        if (!cancelled) {
-          if (this.props?.tools.tool === "land") this.finishOutline(gesture.points);
-          else this.finishDrawing(gesture.points);
-        }
+        if (!cancelled) this.finishDrawing(gesture.points);
         this.clearDraft();
+        break;
+      case "outline":
+        // The coastline stays open for more strokes until it closes (or Enter / Esc).
+        this.updateOutlineDraft(this.hoverCell());
         break;
     }
     this.updateCursor();
@@ -736,20 +879,21 @@ export class Viewport {
     const gesture = this.gesture;
     const draft = this.elements?.draft;
     if (!draft || gesture?.type !== "draw") return;
-    const land = this.props?.tools.tool === "land";
     draft.setAttribute(
       "d",
-      gesture.points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`).join("") + (land ? "Z" : ""),
+      gesture.points.map(([x, y], index) => `${index === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(2)}`).join(""),
     );
-    draft.dataset.type = land ? "land" : (this.props?.tools.pathType ?? "road");
+    draft.dataset.type = this.props?.tools.pathType ?? "road";
   }
 
   private clearDraft() {
     this.elements?.draft.setAttribute("d", "");
   }
 
-  /** Land tool: the outline, closed back to its start, becomes land (one undo step). */
+  /** Land tool: the closed coastline becomes land (one undo step), and drawing starts afresh. */
   private finishOutline(points: [number, number][]) {
+    this.outline = null;
+    this.updateOutlineDraft();
     const tools = this.props?.tools;
     if (!tools) return;
     const outline = simplifyLine(points, 1 / this.view.zoom);

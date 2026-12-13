@@ -43,6 +43,13 @@
       "when": 1797177589309,
       "tag": "0005_doc_channels",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797178864446,
+      "tag": "0006_doc_anchors",
+      "breakpoints": true
     }
   ]
 }

@@ -31,7 +31,7 @@ export const TOOLS: { value: Tool; label: string; key: string; icon: LucideIcon 
   { value: "sculpt", label: "Sculpt terrain", key: "E", icon: MountainIcon },
   { value: "paint", label: "Paint terrain", key: "B", icon: PaintbrushIcon },
   { value: "draw", label: "Draw rivers, roads and borders", key: "D", icon: SplineIcon },
-  { value: "land", label: "Draw land: outline a shape to fill with land", key: "N", icon: LassoIcon },
+  { value: "land", label: "Draw land: draw a coastline; closing it makes the land", key: "N", icon: LassoIcon },
 ];
 
 export const BRUSH_LIMITS = { min: 1, max: 60 } as const;
@@ -149,7 +149,10 @@ export function ToolOptions({
             suffix="%"
             onChange={(strength) => onChange({ strength: strength / 100 })}
           />
-          <span className="hidden text-xs text-muted-foreground lg:inline">Drag an outline; letting go closes it and fills it with land</span>
+          <span className="hidden text-xs text-muted-foreground lg:inline">
+            Drag or click to draw the coast, in as many strokes as you like. Back at the start (or crossing it), it becomes land ·{" "}
+            <Kbd>Enter</Kbd> close · <Kbd>Esc</Kbd> cancel
+          </span>
         </>
       )}
 

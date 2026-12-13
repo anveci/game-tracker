@@ -201,6 +201,10 @@ export const boardElementsSchema = z.object({
 export const docCreateSchema = z.object({
   title: z.string().trim().min(1, "Give the doc a title.").max(200, "Keep the doc title under 200 characters."),
   elementId: z.string().min(1).max(100).nullable().optional(),
+  anchor: z
+    .object({ text: z.string().trim().min(1).max(200), occurrence: z.number().int().min(0).max(100_000) })
+    .nullable()
+    .optional(),
 });
 
 export const docUpdateSchema = z.object({

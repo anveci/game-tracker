@@ -172,10 +172,25 @@
     stroke-width: 3px;
     stroke-dasharray: none;
   }
-  /* An outline about to become land. */
-  .map-draft[data-type="land"] {
-    fill: color-mix(in oklch, var(--map-ink) 14%, transparent);
+  /* A coastline being drawn with the land tool, and its start (where closing it makes the land). */
+  .map-draft[data-type="coast"] {
+    stroke-width: 2.5px;
     stroke-dasharray: none;
+    opacity: 1;
+  }
+  .map-draft-start {
+    fill: var(--map-halo);
+    stroke: var(--map-ink);
+    stroke-width: 2px;
+  }
+  .map-draft-start[data-closing="true"] {
+    fill: var(--brand);
+    stroke: var(--map-halo);
+  }
+
+  /* A whiteboard while the pointer is over a word that links to a doc (Excalidraw sets its own cursor inline). */
+  .board-canvas[data-link-hover="true"] .excalidraw canvas {
+    cursor: pointer !important;
   }
 
   /* Docs: the page's text, Google Docs-like structure in the app's book typography. */

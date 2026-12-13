@@ -20,13 +20,17 @@ import { docHref } from "@/lib/routes";
 import { browserSupabase } from "@/lib/supabase/browser";
 
 import {
-  DocAction,
+  DocOverlayStore,
+  DocOverlays,
   DocsSidebar,
   DocsTrigger,
   applyDocLinks,
   findDocTarget,
+  findWordLinks,
   highlightedCanvasText,
+  wordLinkAt,
   type DocTarget,
+  type Highlight,
 } from "./board-docs";
 import { BoardSync, type Person } from "./board-sync";
 
@@ -69,13 +73,20 @@ export default function BoardCanvas({
     events.current = { onPeople, onStatus };
   });
 
-  // Docs: the text picked for "Create doc", and links waiting for text editing to end.
+  // Docs: the text picked for "Create doc", linked words, and links waiting for text editing to end.
   const router = useRouter();
   const { announce } = useGameLive();
-  const [target, setTarget] = useState<DocTarget | null>(null);
+  const [overlays] = useState(() => new DocOverlayStore());
   const [creating, setCreating] = useState(false);
   const [docked, setDocked] = useState(false);
-  const highlighted = useRef<string | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+  const highlighted = useRef<Highlight | null>(null);
+  const press = useRef<{
+    x: number;
+    y: number;
+    at: number;
+    href: string;
+  } | null>(null);
   const pendingLinks = useRef(new Map<string, string>());
   const docsRef = useRef(docs);
   useEffect(() => {
@@ -83,22 +94,89 @@ export default function BoardCanvas({
   });
   const frame = useRef(0);
 
-  /** Recomputes the doc button (once per frame at most) and applies waiting links. */
+  /** Recomputes the doc button and linked words (once per frame at most) and applies waiting links. */
   const refreshDocs = useCallback(() => {
     if (!api) return;
     cancelAnimationFrame(frame.current);
     frame.current = requestAnimationFrame(() => {
-      setTarget(findDocTarget(api, gameId, highlighted.current));
+      overlays.set({
+        target: findDocTarget(api, gameId, highlighted.current),
+        links: findWordLinks(api, docsRef.current),
+      });
       applyDocLinks(api, gameId, pendingLinks.current, docsRef.current);
     });
-  }, [api, gameId]);
+  }, [api, gameId, overlays]);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+  // New or renamed docs, and fonts finishing loading, move the linked words.
+  useEffect(() => {
+    refreshDocs();
+    void document.fonts?.ready.then(refreshDocs);
+  }, [docs, refreshDocs]);
+
+  /** Hovering a linked word shows its doc's title and a pointer. */
+  function hoverWord(event: React.PointerEvent) {
+    if (!api || event.buttons !== 0) return;
+    const editing = api.getAppState().editingTextElement;
+    const link = editing
+      ? null
+      : wordLinkAt(api, overlays.get().links, event.clientX, event.clientY);
+    if (link?.doc.id !== overlays.get().hovered?.doc.id)
+      overlays.set({ hovered: link });
+    if (wrapperRef.current)
+      wrapperRef.current.dataset.linkHover = String(!!link);
+  }
+
+  /** A click (not a drag) on a linked word opens its doc. */
+  function pressWord(event: React.PointerEvent) {
+    press.current = null;
+    if (
+      !api ||
+      event.button !== 0 ||
+      event.shiftKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey
+    )
+      return;
+    const state = api.getAppState();
+    if (
+      state.editingTextElement ||
+      !["selection", "hand"].includes(state.activeTool.type)
+    )
+      return;
+    const link = wordLinkAt(
+      api,
+      overlays.get().links,
+      event.clientX,
+      event.clientY,
+    );
+    if (link)
+      press.current = {
+        x: event.clientX,
+        y: event.clientY,
+        at: Date.now(),
+        href: docHref(gameId, link.doc.id),
+      };
+  }
+
+  function releaseWord(event: React.PointerEvent) {
+    const pressed = press.current;
+    press.current = null;
+    if (!pressed || Date.now() - pressed.at > 600) return;
+    if (Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) > 4)
+      return;
+    router.push(pressed.href);
+  }
 
   // Highlighting inside the text editor doesn't go through Excalidraw's onChange.
   useEffect(() => {
     const check = () => {
       const next = highlightedCanvasText();
-      if (next !== highlighted.current) {
+      const current = highlighted.current;
+      if (
+        next?.text !== current?.text ||
+        next?.occurrence !== current?.occurrence
+      ) {
         highlighted.current = next;
         refreshDocs();
       }
@@ -118,15 +196,22 @@ export default function BoardCanvas({
     try {
       const doc = await request<DocSummary>(`/api/boards/${boardId}/docs`, {
         method: "POST",
-        body: { title: picked.title, elementId: picked.elementId },
+        body: {
+          title: picked.title,
+          elementId: picked.elementId,
+          anchor: picked.anchor,
+        },
       });
       const href = docHref(gameId, doc.id);
-      pendingLinks.current.set(picked.elementId, href);
+      // Highlighted words become the link themselves; a whole element carries it as its own link.
+      if (!picked.anchor) pendingLinks.current.set(picked.elementId, href);
       refreshDocs();
       announce("docs");
       router.refresh();
       toast.success(`Created “${doc.title}”`, {
-        description: "Linked from the board and listed under Docs.",
+        description: picked.anchor
+          ? "The words now link to it, and it's listed under Docs."
+          : "Linked from the board and listed under Docs.",
         action: { label: "Open", onClick: () => router.push(href) },
       });
     } catch (error) {
@@ -179,7 +264,14 @@ export default function BoardCanvas({
   }, [api, boardId, me, initial, initialBackground]);
 
   return (
-    <div className="relative size-full">
+    <div
+      ref={wrapperRef}
+      className="board-canvas relative size-full"
+      onPointerMoveCapture={hoverWord}
+      onPointerDownCapture={pressWord}
+      onPointerUpCapture={releaseWord}
+      onPointerLeave={() => overlays.set({ hovered: null })}
+    >
       <Excalidraw
         excalidrawAPI={setApi}
         theme={dark ? THEME.DARK : THEME.LIGHT}
@@ -233,11 +325,13 @@ export default function BoardCanvas({
           <MainMenu.DefaultItems.ChangeCanvasBackground />
         </MainMenu>
       </Excalidraw>
-      {target && (
-        <DocAction
-          target={target}
+      {api && (
+        <DocOverlays
+          store={overlays}
+          api={api}
           docs={docs}
           gameId={gameId}
+          dark={dark}
           creating={creating}
           onCreate={(picked) => void createDoc(picked)}
           onOpen={(href) => router.push(href)}

@@ -38,6 +38,7 @@ export function MapView({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const pathsRef = useRef<SVGGElement>(null);
   const draftRef = useRef<SVGPathElement>(null);
+  const draftStartRef = useRef<SVGCircleElement>(null);
   const markersRef = useRef<HTMLDivElement>(null);
   const cursorRef = useRef<HTMLDivElement>(null);
 
@@ -47,6 +48,7 @@ export function MapView({
       canvas: canvasRef.current!,
       paths: pathsRef.current!,
       draft: draftRef.current!,
+      draftStart: draftStartRef.current!,
       markers: markersRef.current!,
       cursor: cursorRef.current!,
     });
@@ -89,6 +91,7 @@ export function MapView({
             <PathShape key={path.id} path={path} width={state.width} height={state.height} palette={palette} erasable={erasable} />
           ))}
           <path ref={draftRef} className="map-draft" fill="none" strokeLinecap="round" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          <circle ref={draftStartRef} className="map-draft-start" r={0} vectorEffect="non-scaling-stroke" />
         </g>
       </svg>
       <div ref={markersRef} className="pointer-events-none absolute inset-0">

@@ -416,6 +416,12 @@ export const boardDocs = pgTable(
       .notNull()
       .references(() => whiteboards.id, { onDelete: "cascade" }),
     elementId: text("element_id"),
+    /**
+     * The words on the element the doc was made from, when only part of its text was highlighted (null:
+     * the whole element). The board shows them as a link. `anchor_occurrence` picks which, if they repeat.
+     */
+    anchorText: text("anchor_text"),
+    anchorOccurrence: integer("anchor_occurrence").notNull().default(0),
     title: text("title").notNull(),
     content: bytea("content").notNull(),
     excerpt: text("excerpt").notNull().default(""),
