@@ -1,0 +1,119 @@
+/**
+ * 2D simplex noise (after Stefan Gustavson's public-domain reference) with fractal helpers.
+ * Each noise function owns a permutation shuffled by the given generator, so separate layers of a map
+ * (elevation, moisture, ...) are independent.
+ */
+
+export type Noise2D = (x: number, y: number) => number;
+
+const F2 = 0.5 * (Math.sqrt(3) - 1);
+const G2 = (3 - Math.sqrt(3)) / 6;
+
+// Twelve gradient directions spread around the circle.
+const GRADIENTS = new Float64Array([
+  1, 0, 0.866, 0.5, 0.5, 0.866, 0, 1, -0.5, 0.866, -0.866, 0.5, -1, 0, -0.866, -0.5, -0.5, -0.866, 0, -1, 0.5,
+  -0.866, 0.866, -0.5,
+]);
+
+/** Simplex noise in roughly [-1, 1]. */
+export function createNoise2D(random: () => number): Noise2D {
+  const p = new Uint8Array(256);
+  for (let index = 0; index < 256; index++) p[index] = index;
+  for (let index = 255; index > 0; index--) {
+    const swap = Math.floor(random() * (index + 1));
+    [p[index], p[swap]] = [p[swap], p[index]];
+  }
+  const perm = new Uint8Array(512);
+  const grad = new Uint8Array(512);
+  for (let index = 0; index < 512; index++) {
+    perm[index] = p[index & 255];
+    grad[index] = (perm[index] % 12) * 2;
+  }
+
+  return (xin, yin) => {
+    const s = (xin + yin) * F2;
+    const i = Math.floor(xin + s);
+    const j = Math.floor(yin + s);
+    const t = (i + j) * G2;
+    const x0 = xin - (i - t);
+    const y0 = yin - (j - t);
+    const i1 = x0 > y0 ? 1 : 0;
+    const j1 = 1 - i1;
+    const x1 = x0 - i1 + G2;
+    const y1 = y0 - j1 + G2;
+    const x2 = x0 - 1 + 2 * G2;
+    const y2 = y0 - 1 + 2 * G2;
+    const ii = i & 255;
+    const jj = j & 255;
+
+    let n = 0;
+    let t0 = 0.5 - x0 * x0 - y0 * y0;
+    if (t0 > 0) {
+      const g = grad[ii + perm[jj]];
+      t0 *= t0;
+      n += t0 * t0 * (GRADIENTS[g] * x0 + GRADIENTS[g + 1] * y0);
+    }
+    let t1 = 0.5 - x1 * x1 - y1 * y1;
+    if (t1 > 0) {
+      const g = grad[ii + i1 + perm[jj + j1]];
+      t1 *= t1;
+      n += t1 * t1 * (GRADIENTS[g] * x1 + GRADIENTS[g + 1] * y1);
+    }
+    let t2 = 0.5 - x2 * x2 - y2 * y2;
+    if (t2 > 0) {
+      const g = grad[ii + 1 + perm[jj + 1]];
+      t2 *= t2;
+      n += t2 * t2 * (GRADIENTS[g] * x2 + GRADIENTS[g + 1] * y2);
+    }
+    return 70 * n;
+  };
+}
+
+/** Fractal Brownian motion: octaves of noise, each twice the frequency and half the weight. Roughly [-1, 1]. */
+export function fbm(noise: Noise2D, x: number, y: number, octaves: number, gain = 0.5): number {
+  let sum = 0;
+  let amplitude = 1;
+  let frequency = 1;
+  let norm = 0;
+  for (let octave = 0; octave < octaves; octave++) {
+    // Offset each octave so their lattices don't line up at the origin.
+    sum += amplitude * noise(x * frequency + octave * 19.19, y * frequency - octave * 7.37);
+    norm += amplitude;
+    amplitude *= gain;
+    frequency *= 2;
+  }
+  return sum / norm;
+}
+
+/** Ridged multifractal: sharp crests where the noise crosses zero, good for mountain chains. In [0, 1]. */
+export function ridged(noise: Noise2D, x: number, y: number, octaves: number): number {
+  let sum = 0;
+  let amplitude = 0.5;
+  let frequency = 1;
+  let weight = 1;
+  let norm = 0;
+  for (let octave = 0; octave < octaves; octave++) {
+    let n = 1 - Math.abs(noise(x * frequency + octave * 11.7, y * frequency + octave * 5.3));
+    n *= n;
+    n *= weight;
+    weight = Math.min(1, Math.max(0, n * 2));
+    sum += n * amplitude;
+    norm += amplitude;
+    amplitude *= 0.5;
+    frequency *= 2;
+  }
+  return sum / norm;
+}
+
+export function smoothstep(edge0: number, edge1: number, x: number): number {
+  const t = Math.min(1, Math.max(0, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+export function clamp(value: number, min: number, max: number): number {
+  return value < min ? min : value > max ? max : value;
+}
+
+export function lerp(a: number, b: number, t: number): number {
+  return a + (b - a) * t;
+}
