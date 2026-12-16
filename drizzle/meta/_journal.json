@@ -50,6 +50,13 @@
       "when": 1797178864446,
       "tag": "0006_doc_anchors",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797421085357,
+      "tag": "0007_drive_images",
+      "breakpoints": true
     }
   ]
 }

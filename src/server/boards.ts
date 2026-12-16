@@ -1,5 +1,7 @@
 import "server-only";
 
+import { loadImage, storeImage, trashImage } from "./drive";
+
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 
 import { db } from "@/db";
@@ -130,10 +132,15 @@ export async function saveFile(boardId: number, file: { id: string; dataURL: str
   const [board] = await db.select({ id: whiteboards.id }).from(whiteboards).where(eq(whiteboards.id, boardId));
   if (!board) throw notFound("That whiteboard");
   // Ids are content hashes, so a file never changes once stored.
-  await db
+  const [existing] = await db.select({ id: whiteboardFiles.fileId }).from(whiteboardFiles)
+    .where(and(eq(whiteboardFiles.boardId, boardId), eq(whiteboardFiles.fileId, file.id)));
+  if (existing) return;
+  const stored = await storeImage(image);
+  const inserted = await db
     .insert(whiteboardFiles)
-    .values({ boardId, fileId: file.id, mimeType: image.type, data: image.data })
-    .onConflictDoNothing();
+    .values({ boardId, fileId: file.id, mimeType: image.type, ...stored })
+    .onConflictDoNothing().returning({ id: whiteboardFiles.fileId });
+  if (!inserted.length) await trashImage(stored.driveId);
 }
 
 export async function listFiles(boardId: number, ids: string[]): Promise<BoardFile[]> {
@@ -143,10 +150,17 @@ export async function listFiles(boardId: number, ids: string[]): Promise<BoardFi
     .from(whiteboardFiles)
     .where(and(eq(whiteboardFiles.boardId, boardId), inArray(whiteboardFiles.fileId, ids)))
     .orderBy(asc(whiteboardFiles.createdAt));
-  return rows.map((row) => ({
-    id: row.fileId,
-    mimeType: row.mimeType,
-    dataURL: `data:${row.mimeType};base64,${row.data.toString("base64")}`,
-    created: row.createdAt.getTime(),
-  }));
+  const files: BoardFile[] = [];
+  for (let i = 0; i < rows.length; i += 5) {
+    files.push(...await Promise.all(rows.slice(i, i + 5).map(async (row) => {
+      const bytes = await loadImage(row.data, row.driveId, row.mimeType);
+      return {
+        id: row.fileId,
+        mimeType: row.mimeType,
+        dataURL: `data:${row.mimeType};base64,${bytes.toString("base64")}`,
+        created: row.createdAt.getTime(),
+      };
+    })));
+  }
+  return files;
 }

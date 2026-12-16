@@ -134,6 +134,7 @@ export const characters = pgTable(
     skills: jsonb("skills").$type<CharacterSkill[]>().notNull().default([]),
     equipment: jsonb("equipment").$type<CharacterItem[]>().notNull().default([]),
     portrait: bytea("portrait"),
+    portraitDriveId: text("portrait_drive_id"),
     portraitType: text("portrait_type"),
     /** 0 without a portrait; bumped on every change so the image URL changes with it. */
     portraitVersion: integer("portrait_version").notNull().default(0),
@@ -393,7 +394,8 @@ export const whiteboardFiles = pgTable(
       .references(() => whiteboards.id, { onDelete: "cascade" }),
     fileId: text("file_id").notNull(),
     mimeType: text("mime_type").notNull(),
-    data: bytea("data").notNull(),
+    data: bytea("data"),
+    driveId: text("drive_id"),
     createdAt: createdAt(),
   },
   (t) => [primaryKey({ columns: [t.boardId, t.fileId] })],

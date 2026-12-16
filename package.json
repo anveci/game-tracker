@@ -8,6 +8,7 @@
     "start": "next start -H 127.0.0.1 -p 3300",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
+    "drive:setup": "node scripts/drive-setup.mjs",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:studio": "drizzle-kit studio"
