@@ -7,6 +7,7 @@ export const charactersHref = (gameId: number) => `/games/${gameId}/characters`;
 export const mapsHref = (gameId: number) => `/games/${gameId}/maps`;
 export const boardsHref = (gameId: number) => `/games/${gameId}/boards`;
 export const designsHref = (gameId: number) => `/games/${gameId}/designs`;
+export const studioHref = (gameId: number) => `/games/${gameId}/studio`;
 export const mapHref = (gameId: number, mapId: number) => `/games/${gameId}/maps/${mapId}`;
 export const boardHref = (gameId: number, boardId: number) => `/games/${gameId}/boards/${boardId}`;
 export const docHref = (gameId: number, docId: number) => `/games/${gameId}/docs/${docId}`;

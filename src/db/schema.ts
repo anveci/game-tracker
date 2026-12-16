@@ -453,3 +453,16 @@ export const designs = pgTable(
     check("design_source", sql`num_nonnulls(${t.driveId}, ${t.data}) = 1`),
   ],
 ).enableRLS();
+
+export const artSnapshots = pgTable(
+  "art_snapshots",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    gameId: integer("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    author: text("author").notNull(),
+    project: jsonb("project").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("art_snapshots_game_idx").on(t.gameId)],
+).enableRLS();

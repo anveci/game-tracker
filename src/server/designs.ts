@@ -5,7 +5,7 @@ import { db } from "@/db";
 import { designs } from "@/db/schema";
 import { loadImage, storeImage, trashImage } from "./drive";
 import { requireGame, touchGame } from "./games";
-import { notFound } from "./http";
+import { HttpError, notFound } from "./http";
 import type { StoredImage } from "./images";
 
 const inGame = (gameId: number, id: number) => and(eq(designs.gameId, gameId), eq(designs.id, id));
@@ -16,16 +16,17 @@ export function listDesigns(gameId: number) {
     .from(designs).where(eq(designs.gameId, gameId)).orderBy(desc(designs.id));
 }
 
-export async function addDesign(gameId: number, name: string, status: Status, image: StoredImage) {
+export async function addDesign(gameId: number, name: string, status: Status, image: StoredImage, requireDrive = false) {
   await requireGame(gameId);
   const stored = await storeImage(image);
+  if (requireDrive && !stored.driveId) throw new HttpError(503, "Connect Google Drive before exporting artwork.");
   const [row] = await db.insert(designs).values({ gameId, name, status, mimeType: image.type, ...stored })
     .returning({ id: designs.id }).catch(async (error) => {
       await trashImage(stored.driveId);
       throw error;
     });
   await touchGame(gameId);
-  return row;
+  return { ...row, savedToDrive: Boolean(stored.driveId) };
 }
 
 export async function designImage(gameId: number, id: number) {
