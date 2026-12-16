@@ -376,3 +376,6 @@ export const mapUpdateSchema = z
 
 export type MapCreate = z.infer<typeof mapCreateSchema>;
 export type MapUpdate = z.infer<typeof mapUpdateSchema>;
+
+export const designStatus = z.enum(["draft", "final"]);
+export const designUpload = z.object({ name: z.string().trim().min(1).max(120), status: designStatus });

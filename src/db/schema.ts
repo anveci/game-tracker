@@ -434,3 +434,22 @@ export const boardDocs = pgTable(
   },
   (t) => [index("board_docs_board_idx").on(t.boardId, t.updatedAt)],
 ).enableRLS();
+
+export const designs = pgTable(
+  "designs",
+  {
+    id: integer("id").primaryKey().generatedAlwaysAsIdentity(),
+    gameId: integer("game_id").notNull().references(() => games.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    status: text("status", { enum: ["draft", "final"] }).notNull(),
+    mimeType: text("mime_type").notNull(),
+    driveId: text("drive_id"),
+    data: bytea("data"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("designs_game_idx").on(t.gameId),
+    check("design_status", sql`${t.status} in ('draft', 'final')`),
+    check("design_source", sql`num_nonnulls(${t.driveId}, ${t.data}) = 1`),
+  ],
+).enableRLS();

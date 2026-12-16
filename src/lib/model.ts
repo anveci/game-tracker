@@ -287,6 +287,7 @@ export type Game = GameSummary & {
   createdAt: string;
   mapCount: number;
   boardCount: number;
+  designCount: number;
 };
 
 /** The arcs, cast and quests of a game in brief: what pages need to name and link things. */

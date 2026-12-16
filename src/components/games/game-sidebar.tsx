@@ -3,6 +3,7 @@
 import {
   ChevronLeftIcon,
   LayoutGridIcon,
+  ImagesIcon,
   MapIcon,
   MenuIcon,
   PresentationIcon,
@@ -23,7 +24,7 @@ import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTr
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { Game } from "@/lib/model";
-import { boardsHref, charactersHref, gameHref, mapsHref, questsHref, storyHref } from "@/lib/routes";
+import { boardsHref, designsHref, charactersHref, gameHref, mapsHref, questsHref, storyHref } from "@/lib/routes";
 import { cn } from "@/lib/utils";
 
 /** The section a presence `page` belongs to: docs are made from whiteboards, so they count there. */
@@ -39,6 +40,7 @@ const SECTIONS = [
   { page: "characters", label: "Characters", icon: UsersRoundIcon, href: charactersHref, count: (game: Game) => game.characterCount },
   { page: "maps", label: "Maps", icon: MapIcon, href: mapsHref, count: (game: Game) => game.mapCount },
   { page: "boards", label: "Whiteboards", icon: PresentationIcon, href: boardsHref, count: (game: Game) => game.boardCount },
+  { page: "designs", label: "Designs", icon: ImagesIcon, href: designsHref, count: (game: Game) => game.designCount },
 ] as const;
 
 export function GameSidebar({ game }: { game: Game }) {

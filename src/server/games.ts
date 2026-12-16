@@ -29,6 +29,7 @@ const questCount = sql<number>`(select count(*) from quests q where q.game_id = 
 const characterCount = sql<number>`(select count(*) from characters c where c.game_id = games.id)::int`;
 const mapCount = sql<number>`(select count(*) from maps m where m.game_id = games.id)::int`;
 const boardCount = sql<number>`(select count(*) from whiteboards w where w.game_id = games.id)::int`;
+const designCount = sql<number>`(select count(*) from designs d where d.game_id = games.id)::int`;
 
 const summaryColumns = {
   id: games.id,
@@ -49,7 +50,7 @@ export async function listGames(): Promise<GameSummary[]> {
 
 export async function getGame(id: number): Promise<Game | null> {
   const [row] = await db
-    .select({ ...summaryColumns, createdAt: games.createdAt, mapCount, boardCount })
+    .select({ ...summaryColumns, createdAt: games.createdAt, mapCount, boardCount, designCount })
     .from(games)
     .where(eq(games.id, id));
   if (!row) return null;

@@ -1,4 +1,4 @@
-import { EllipsisIcon, MapIcon, PresentationIcon, RouteIcon, ScrollTextIcon, UsersRoundIcon } from "lucide-react";
+import { EllipsisIcon, ImagesIcon, MapIcon, PresentationIcon, RouteIcon, ScrollTextIcon, UsersRoundIcon } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -9,7 +9,7 @@ import { GameActions } from "@/components/games/game-actions";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { plural } from "@/lib/format";
-import { boardsHref, charactersHref, mapsHref, questsHref, storyHref } from "@/lib/routes";
+import { boardsHref, designsHref, charactersHref, mapsHref, questsHref, storyHref } from "@/lib/routes";
 import { requirePlayerPage } from "@/server/auth";
 import { getGameCached } from "@/server/cached";
 import { toId } from "@/server/http";
@@ -42,6 +42,7 @@ async function Overview({ params }: { params: Promise<{ gameId: string }> }) {
     { href: charactersHref(game.id), icon: UsersRoundIcon, title: "Characters", count: plural(game.characterCount, "character"), text: "Sheets, stats, relationships and voice lines." },
     { href: mapsHref(game.id), icon: MapIcon, title: "Maps", count: plural(game.mapCount, "map"), text: "Generated and painted world maps with named places." },
     { href: boardsHref(game.id), icon: PresentationIcon, title: "Whiteboards", count: plural(game.boardCount, "board"), text: "Draw together, live." },
+    { href: designsHref(game.id), icon: ImagesIcon, title: "Designs", count: plural(game.designCount, "design"), text: "Browse drafts and final artwork." },
   ];
 
   return (
