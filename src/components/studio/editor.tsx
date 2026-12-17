@@ -5,7 +5,7 @@ import {
   PaintBucket, Pencil, Pipette, Plus, Redo2, RotateCw, SquareDashed, Trash2, Undo2, Upload,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useGameLive } from "@/components/live/game-live";
 import { Button } from "@/components/ui/button";
@@ -115,6 +115,25 @@ export function Editor({ initial, gameId, close }: { initial: Drawing; gameId: n
     } catch (error) { toast.error(errorMessage(error)); }
     finally { setBusy(""); }
   }
+
+  const handleHistoryKey = useEffectEvent((event: KeyboardEvent) => {
+    if (exporting || event.defaultPrevented || event.isComposing || event.altKey) return;
+    if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "z") return;
+    const target = event.target;
+    if (target instanceof HTMLElement && (target.isContentEditable ||
+      target.matches('textarea, input:not([type]), input[type="text"], input[type="search"]'))) return;
+
+    event.preventDefault();
+    void history(!event.shiftKey);
+  });
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      handleHistoryKey(event);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   async function run(label: string, action: (row: Drawing) => Promise<void>) {
     if (busy || drawing.current) return;
