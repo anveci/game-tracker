@@ -385,6 +385,51 @@ function ArcEditor({
                 className="min-h-[7rem] rounded-lg border border-input px-3.5 py-2.5 text-[15px] leading-relaxed transition-colors focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 dark:bg-input/30"
               />
             </div>
+            <div className="grid gap-3">
+              <FieldLabel label="Arc ideas" help="Choose one final idea when you’re ready. The other drafts stay here.">
+                <Button variant="ghost" size="sm" onClick={() => onChange({
+                  ideas: [...arc.ideas, { id: crypto.randomUUID(), text: "", final: false }],
+                })}>
+                  <PlusIcon /> Add idea
+                </Button>
+              </FieldLabel>
+              {arc.ideas.map((idea, index) => (
+                <div key={idea.id} className={cn("rounded-lg border p-3 focus-within:border-ring", idea.final && "border-primary bg-primary/5")}>
+                  <div className="mb-2 flex items-center gap-2">
+                    <span className="mr-auto text-sm font-medium">Idea {index + 1}{idea.final && " · Final"}</span>
+                    <Button size="sm" variant="ghost" disabled={!idea.text.trim()}
+                      onClick={() => onChange({
+                        ideas: arc.ideas.map((item) => ({ ...item, final: item.id === idea.id && !idea.final })),
+                      })}>
+                      {idea.final ? "Undo final" : "Make final"}
+                    </Button>
+                    <Button size="icon-sm" variant="ghost" aria-label={`Delete idea ${index + 1}`}
+                      onClick={() => {
+                        if (!idea.text.trim() || window.confirm(`Delete idea ${index + 1}?`)) {
+                          onChange({ ideas: arc.ideas.filter((item) => item.id !== idea.id) });
+                        }
+                      }}>
+                      <Trash2Icon />
+                    </Button>
+                  </div>
+                  <AutoTextarea
+                    aria-label={`Idea ${index + 1}`}
+                    value={idea.text}
+                    placeholder="How could this arc unfold?"
+                    className="min-h-14 text-[15px] leading-relaxed"
+                    onChange={(event) => {
+                      const text = event.target.value;
+                      onChange({
+                        ideas: arc.ideas.map((item) => item.id === idea.id
+                          ? { ...item, text, final: item.final && Boolean(text.trim()) }
+                          : item),
+                      });
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+
 
             <div className="grid gap-3">
               <FieldLabel label={`Cast · ${inArc.length}`} help="Each character's role in this arc, how involved they are, and where it leaves them.">

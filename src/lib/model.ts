@@ -158,7 +158,10 @@ export type ArcStatus = (typeof ARC_STATUSES)[number]["value"];
 export const ARC_STATUS_VALUES = ARC_STATUSES.map((status) => status.value);
 
 /** One stage of the main progression: an act, chapter or arc, in story order. */
+export type ArcIdea = { id: string; text: string; final: boolean };
+
 export type Arc = {
+  ideas: ArcIdea[];
   id: number;
   gameId: number;
   title: string;

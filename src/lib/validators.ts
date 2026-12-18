@@ -119,6 +119,10 @@ export type VoiceLineUpdate = z.infer<typeof voiceLineUpdateSchema>;
 // ─── Story ──────────────────────────────────────────────────────────────────────────────────
 
 export const arcFieldsSchema = z.strictObject({
+  ideas: z.array(z.strictObject({ id: z.string().min(1).max(64), text: longText, final: z.boolean() }))
+    .refine((ideas) => new Set(ideas.map((idea) => idea.id)).size === ideas.length, "Duplicate idea ID")
+    .refine((ideas) => ideas.filter((idea) => idea.final).length <= 1, "Choose only one final idea")
+    .refine((ideas) => ideas.every((idea) => !idea.final || idea.text.trim()), "A final idea needs text"),
   title: z.string().max(LIMITS.name),
   summary: longText,
   status: z.enum(ARC_STATUS_VALUES),

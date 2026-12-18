@@ -1,0 +1,1 @@
+ALTER TABLE "arcs" ADD COLUMN "ideas" jsonb DEFAULT '[]'::jsonb NOT NULL;

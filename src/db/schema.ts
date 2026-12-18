@@ -17,6 +17,7 @@ import {
 
 import type { CombineBase, CombineInfo, GeneratorSettings, MapLocation, MapPath, MapSettings } from "../lib/map/model";
 import type {
+  ArcIdea,
   CharacterDetail,
   CharacterItem,
   CharacterPoint,
@@ -83,6 +84,7 @@ export const arcs = pgTable(
       .notNull()
       .references(() => games.id, { onDelete: "cascade" }),
     title: longText("title"),
+    ideas: jsonb("ideas").$type<ArcIdea[]>().notNull().default([]),
     summary: longText("summary"),
     status: text("status").notNull().default("idea"),
     /** Off for a prologue, interlude or epilogue: it keeps its title and takes no number. */
