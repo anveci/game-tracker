@@ -198,6 +198,7 @@ export const LOCATION_KINDS = [
   { value: "battlefield", label: "Battlefield", group: "wilds", noun: "a battlefield" },
   { value: "landmark", label: "Landmark", group: "wilds", noun: "a landmark" },
   { value: "other", label: "Other", group: "wilds", noun: "a place" },
+  { value: "label", label: "Label", group: "areas", noun: "a label" },
   { value: "region", label: "Region", group: "areas", noun: "a region" },
   { value: "sea", label: "Sea", group: "areas", noun: "a sea", water: true },
   { value: "lake", label: "Lake", group: "areas", noun: "a lake", water: true },

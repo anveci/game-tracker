@@ -14,7 +14,7 @@ import type { Biome, CellRect } from "@/lib/map/terrain";
 import type { MapStore } from "./map-store";
 import { TerrainCanvas } from "./terrain-canvas";
 
-export type Tool = "select" | "place" | "sculpt" | "paint" | "draw" | "land";
+export type Tool = "select" | "place" | "label" | "sculpt" | "paint" | "draw" | "land";
 
 export type ToolSettings = {
   tool: Tool;
@@ -584,7 +584,7 @@ export class Viewport {
           : "grab"
         : this.brushActive()
           ? "none"
-          : tools.tool === "place" || tools.tool === "land" || (tools.tool === "draw" && !tools.erase)
+          : tools.tool === "place" || tools.tool === "label" || tools.tool === "land" || (tools.tool === "draw" && !tools.erase)
             ? "crosshair"
             : "default";
     const cursor = elements.cursor;
@@ -634,6 +634,7 @@ export class Viewport {
     const { tools } = props;
     switch (tools.tool) {
       case "select":
+      case "label":
       case "place":
         if (marker?.dataset.locationId) {
           const id = marker.dataset.locationId;
@@ -649,7 +650,7 @@ export class Viewport {
             moved: false,
           };
         } else {
-          this.startPan(event, at, tools.tool === "place" ? "place" : "deselect");
+          this.startPan(event, at, tools.tool === "place" || tools.tool === "label" ? "place" : "deselect");
         }
         break;
       case "sculpt":

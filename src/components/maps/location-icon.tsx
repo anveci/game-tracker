@@ -60,6 +60,7 @@ export const LOCATION_ICONS: Record<LocationKind, LucideIcon> = {
   battlefield: FlagIcon,
   landmark: StarIcon,
   other: MapPinIcon,
+  label: TypeIcon,
   region: TypeIcon,
   sea: WavesIcon,
   lake: DropletsIcon,

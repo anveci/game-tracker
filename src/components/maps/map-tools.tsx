@@ -2,6 +2,7 @@
 
 import {
   EraserIcon,
+  TypeIcon,
   LassoIcon,
   MapPinPlusIcon,
   MountainIcon,
@@ -28,6 +29,7 @@ import type { Tool, ToolSettings } from "./map-viewport";
 export const TOOLS: { value: Tool; label: string; key: string; icon: LucideIcon }[] = [
   { value: "select", label: "Select and move", key: "V", icon: MousePointer2Icon },
   { value: "place", label: "Add location", key: "L", icon: MapPinPlusIcon },
+  { value: "label", label: "Add label", key: "T", icon: TypeIcon },
   { value: "sculpt", label: "Sculpt terrain", key: "E", icon: MountainIcon },
   { value: "paint", label: "Paint terrain", key: "B", icon: PaintbrushIcon },
   { value: "draw", label: "Draw rivers, roads and borders", key: "D", icon: SplineIcon },
@@ -97,6 +99,7 @@ export function ToolOptions({
         className,
       )}
     >
+      {tools.tool === "label" && <span className="text-xs">Click the map to add a text label</span>}
       {tools.tool === "place" && (
         <>
           <span className="text-xs text-muted-foreground">New location</span>

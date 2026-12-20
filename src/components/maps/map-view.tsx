@@ -22,6 +22,7 @@ export function MapView({
   state,
   tools,
   selectedId,
+  gridSize,
   showLabels,
   onSelect,
   onPlace,
@@ -30,6 +31,7 @@ export function MapView({
   state: MapState;
   tools: ToolSettings;
   selectedId: string | null;
+  gridSize: number;
   showLabels: boolean;
   onSelect: (id: string | null) => void;
   onPlace: (x: number, y: number) => void;
@@ -75,7 +77,14 @@ export function MapView({
     "--map-water": palette.ink.water,
     "--map-river": palette.ink.river,
   } as React.CSSProperties;
-  const interactive = tools.tool === "select" || tools.tool === "place";
+  const zoom = useSyncExternalStore(viewport.subscribeZoom, viewport.getZoom, viewport.getZoom);
+  const gridStep = gridSize / state.settings.unitsPerCell;
+  const gridHint = gridStep > 0 && gridStep * zoom < 2
+    ? "Zoom in or increase the grid size"
+    : gridStep >= Math.max(state.width, state.height)
+      ? "Choose a grid size smaller than the map"
+      : null;
+  const interactive = tools.tool === "select" || tools.tool === "place" || tools.tool === "label";
   const erasable = tools.tool === "draw" && tools.erase;
 
   return (
@@ -87,6 +96,9 @@ export function MapView({
       <canvas ref={canvasRef} className="absolute inset-0 size-full" />
       <svg className="pointer-events-none absolute inset-0 size-full overflow-visible" aria-hidden>
         <g ref={pathsRef}>
+          {gridStep > 0 && !gridHint && (
+            <DistanceGrid width={state.width} height={state.height} step={gridStep} />
+          )}
           {state.paths.map((path) => (
             <PathShape key={path.id} path={path} width={state.width} height={state.height} palette={palette} erasable={erasable} />
           ))}
@@ -94,6 +106,11 @@ export function MapView({
           <circle ref={draftStartRef} className="map-draft-start" r={0} vectorEffect="non-scaling-stroke" />
         </g>
       </svg>
+      {gridHint && (
+        <span className="pointer-events-none absolute bottom-24 left-3 rounded bg-background/95 px-2 py-1 text-xs">
+          {gridHint}
+        </span>
+      )}
       <div ref={markersRef} className="pointer-events-none absolute inset-0">
         {state.locations.map((location) => (
           <LocationMarker
@@ -292,5 +309,21 @@ export function ScaleBar({ viewport, settings, className }: { viewport: Viewport
         {nice.toLocaleString("en-US")} {distanceUnit(settings.unit).short}
       </span>
     </div>
+  );
+}
+
+
+// Draw in terrain coordinates so the grid shares the paths' pan and zoom.
+function DistanceGrid({ width, height, step }: {
+  width: number;
+  height: number;
+  step: number;
+}) {
+  const lines = [];
+  for (let i = 1; i * step < width; i++) lines.push(`M${i * step} 0V${height}`);
+  for (let i = 1; i * step < height; i++) lines.push(`M0 ${i * step}H${width}`);
+  return (
+    <path d={lines.join("")} stroke="var(--map-ink)" strokeOpacity={0.4}
+      fill="none" vectorEffect="non-scaling-stroke" />
   );
 }

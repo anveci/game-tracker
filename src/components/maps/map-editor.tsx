@@ -46,6 +46,7 @@ import { decodeTerrain } from "@/lib/map/codec";
 import { syncCombined, syncPlacements, type Placement, type SyncResult } from "@/lib/map/combine";
 import type { MapContext } from "@/lib/map/describe";
 import {
+  distanceUnit,
   LOCATION_KIND_VALUES,
   isAreaKind,
   mapDimensions,
@@ -185,6 +186,8 @@ function MapWorkspace({
   const updateTools = useCallback((patch: Partial<ToolSettings>) => setTools((current) => ({ ...current, ...patch })), []);
   const [placeKind, setPlaceKind] = usePreference<LocationKind>("game-tracker:place-kind", "town", LOCATION_KIND_VALUES);
   const [panelOpen, setPanelOpen] = useBooleanPreference("game-tracker:map-panel", true);
+  const [showGrid, setShowGrid] = useState(false);
+  const [gridSize, setGridSize] = useState("10");
   const [showLabels, setShowLabels] = useBooleanPreference("game-tracker:map-labels", true);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -314,23 +317,24 @@ function MapWorkspace({
 
   const place = useCallback(
     (x: number, y: number) => {
+      const kind = tools.tool === "label" ? "label" : placeKind;
       const location: MapLocation = {
         id: newId(),
         name: "",
-        kind: placeKind,
+        kind,
         x,
         y,
         description: "",
         aliases: [],
         entryId: null,
-        ...(isAreaKind(placeKind) ? { labelSize: 2, rotation: 0 } : {}),
+        ...(isAreaKind(kind) ? { labelSize: 2, rotation: 0 } : {}),
       };
       store.addLocation(location);
       setSelectedId(location.id);
       setFocusNameFor(location.id);
       setPanelOpen(true);
     },
-    [store, placeKind, setPanelOpen],
+    [store, tools.tool, placeKind, setPanelOpen],
   );
 
   function removeLocation(id: string) {
@@ -601,6 +605,10 @@ function MapWorkspace({
       case "V":
         updateTools({ tool: "select" });
         break;
+      case "t":
+      case "T":
+        updateTools({ tool: "label" });
+        break;
       case "l":
       case "L":
         updateTools({ tool: "place" });
@@ -718,8 +726,11 @@ function MapWorkspace({
               <TooltipContent>View</TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" className="w-52">
+              <DropdownMenuCheckboxItem checked={showGrid} onCheckedChange={setShowGrid}>
+                Square grid
+              </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem checked={showLabels} onCheckedChange={setShowLabels}>
-                Place names
+                Place names and labels
               </DropdownMenuCheckboxItem>
               <DropdownMenuCheckboxItem
                 checked={state.settings.relief}
@@ -831,6 +842,7 @@ function MapWorkspace({
             state={state}
             tools={tools}
             selectedId={selectedId}
+            gridSize={showGrid ? Number(gridSize) : 0}
             showLabels={showLabels}
             onSelect={select}
             onPlace={place}
@@ -846,6 +858,19 @@ function MapWorkspace({
               style={state.settings.style}
             />
           </div>
+          {showGrid && (
+            <div className="absolute bottom-12 left-3 flex items-center gap-2 rounded-lg border bg-background/95 px-2 py-1 text-xs shadow-sm">
+              <label className="flex items-center gap-2">
+                Grid side
+                <input type="number" min="0" step="any" required
+                  className="w-20 rounded border bg-background px-2 py-1 aria-invalid:border-destructive"
+                  aria-invalid={!(Number(gridSize) > 0)}
+                  value={gridSize} onChange={(event) => setGridSize(event.target.value)} />
+                {distanceUnit(state.settings.unit).short}
+              </label>
+              <Button variant="ghost" size="sm" onClick={() => setShowGrid(false)}>Hide grid</Button>
+            </div>
+          )}
           <ScaleBar className="absolute bottom-3 left-3" viewport={viewport} settings={state.settings} />
           <ZoomControls className="absolute right-3 bottom-3" viewport={viewport} />
         </div>
